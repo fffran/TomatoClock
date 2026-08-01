@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.add('active');
       document.getElementById('view-' + btn.dataset.view).classList.add('active');
       if (btn.dataset.view === 'stats') window.renderStats && renderStats();
+      if (btn.dataset.view === 'settings') loadSettingsIntoForm();
     });
   });
 
@@ -22,6 +23,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const next = { auto: 'light', light: 'dark', dark: 'auto' }[cur];
     await window.pywebview.api.set_theme(next);
     applyTheme(next);
+  });
+  // 设置页主题下拉：改动立即生效并持久化（与顶栏按钮保持一致，保存设置时不再覆盖主题）
+  document.getElementById('set-theme').addEventListener('change', async () => {
+    const v = document.getElementById('set-theme').value;
+    await window.pywebview.api.set_theme(v);
+    applyTheme(v);
   });
   (async () => {
     try {
@@ -262,7 +269,8 @@ document.addEventListener('DOMContentLoaded', () => {
     s.weeklyGoal = Number(document.getElementById('set-goal').value) || 35;
     s.sound = document.getElementById('set-sound').checked;
     s.autoStartNext = document.getElementById('set-auto').checked;
-    s.theme = document.getElementById('set-theme').value;
+    // 注意：theme 不在此处保存——由顶栏 ◐ 或设置页主题下拉的 onchange 单独 set_theme 持久化，
+    // 避免用陈旧的 select 值把用户已切换的主题回退
     data.settings = s;
     await window.pywebview.api.save_data(data);
     // 通知 Python 使用新设置（重置计时引擎基于新时长的状态）

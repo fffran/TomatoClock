@@ -27,27 +27,26 @@ class Api:
         self._windows = {"main": None, "mini": None}
         self._settings_dirty = False  # 供 apply_settings 判断
         self._quitting = False
+        self._on_top = False  # 置顶状态（winforms 无 window.on_top 跨线程安全访问，自行跟踪）
         # pywebview 6.2.1 的 Window 没有 visible 属性（winforms 后端），自行跟踪主窗可见性
         self._main_visible = True
 
     def get_data(self):
         return self._data
 
-    def _save(self):
-        """线程安全持久化：completion 线程与 bridge/tray 线程共用同一 data.json。"""
-        with _save_lock:
-            storage.save_data(self._data)
-
     def save_data(self, payload):
-        self._data = payload
-        self._settings = self._data.get("settings", self._settings)
-        self._save()
+        # 整个「替换 + 写盘」在锁内，避免与 completion 线程的记账写盘交错覆盖
+        with _save_lock:
+            self._data = payload
+            self._settings = self._data.get("settings", self._settings)
+            storage.save_data(self._data)
         return self._data
 
     def set_theme(self, theme):
         """持久化主题偏好（auto/light/dark）到 settings.theme。"""
-        self._data.setdefault("settings", {})["theme"] = theme
-        self._save()
+        with _save_lock:
+            self._data.setdefault("settings", {})["theme"] = theme
+            storage.save_data(self._data)
         return {"ok": True}
 
     def read_sound(self, path):
@@ -108,8 +107,20 @@ class Api:
         w = self._windows["main"]
         if w is None:
             return False
-        w.on_top = not getattr(w, "on_top", False)
-        return w.on_top
+        self._on_top = not getattr(self, "_on_top", False)
+        form = getattr(w, "native", None)
+        if form is not None:
+            try:
+                # winforms 的 set_on_top 会在桥线程直接写 TopMost，跨线程操作卡死 UI；
+                # 用 Control.Invoke 把设置封送到 UI 线程执行
+                from System import Action
+                target = self._on_top
+                def _apply():
+                    form.TopMost = target
+                form.Invoke(Action(_apply))
+            except Exception:
+                pass  # 极端情况下静默，切换标记仍生效
+        return self._on_top
 
     def open_mini(self):
         if self._windows.get("mini") is not None:
@@ -178,14 +189,16 @@ class Api:
         self._timer, event = engine.advance_on_complete(t, self._settings)
         if event["type"] == "focus_completed":
             today = dt.date.today().isoformat()
-            self._data = storage.record_pomodoro(self._data, today)
-            cid = self._data.get("currentTaskId")
-            if cid:
-                for task in self._data.get("tasks", []):
-                    if task.get("id") == cid:
-                        task["pomodoros"] = task.get("pomodoros", 0) + 1
-                        break
-            self._save()
+            # 记账 + 写盘整体在锁内，避免与用户保存的 self._data 交错产生丢失更新
+            with _save_lock:
+                self._data = storage.record_pomodoro(self._data, today)
+                cid = self._data.get("currentTaskId")
+                if cid:
+                    for task in self._data.get("tasks", []):
+                        if task.get("id") == cid:
+                            task["pomodoros"] = task.get("pomodoros", 0) + 1
+                            break
+                storage.save_data(self._data)
         # 通知两个窗口
         payload = "window.onTimerCompleted(" + json.dumps(event) + ")"
         for key in ("main", "mini"):
