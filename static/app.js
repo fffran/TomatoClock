@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const data = await window.pywebview.api.get_data();
     const stats = data.stats || {};
     const now = new Date();
-    const iso = d => d.toISOString().slice(0, 10);
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const today = iso(now);
 
     // 本周一（周一起算）
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const values = days.map(k => stats[k] || 0);
 
     // 完成度与较上周
-    const goal = data.settings.weeklyGoal || 1;
+    const goal = (data.settings && data.settings.weeklyGoal) || 1;
     document.getElementById('st-goal').textContent =
       `本周完成度 ${Math.min(100, Math.round(100 * weekCount / goal))}%（目标 ${goal}）`;
     const lastMonday = new Date(monday); lastMonday.setDate(monday.getDate() - 7);
