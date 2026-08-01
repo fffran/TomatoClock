@@ -153,6 +153,12 @@ class Api:
         if event["type"] == "focus_completed":
             today = dt.date.today().isoformat()
             self._data = storage.record_pomodoro(self._data, today)
+            cid = self._data.get("currentTaskId")
+            if cid:
+                for task in self._data.get("tasks", []):
+                    if task.get("id") == cid:
+                        task["pomodoros"] = task.get("pomodoros", 0) + 1
+                        break
             storage.save_data(self._data)
         # 通知两个窗口
         payload = "window.onTimerCompleted(" + json.dumps(event) + ")"

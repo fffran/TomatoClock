@@ -94,12 +94,21 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTasks();
   }
 
+  // 当前任务徽章：跟随 data.currentTaskId（计时页顶部）
+  async function updateCurrentTaskBadge() {
+    const data = await window.pywebview.api.get_data();
+    const task = (data.tasks || []).find(t => t.id === data.currentTaskId);
+    document.getElementById('badge-task').textContent =
+      task ? `当前任务：${task.title}` : '当前任务：无';
+  }
+
   async function renderTasks() {
     const data = await window.pywebview.api.get_data();
     taskList.innerHTML = '';
     data.tasks.forEach(t => {
       const li = document.createElement('li');
-      li.className = 'task-item' + (t.done ? ' done' : '');
+      li.className = 'task-item' + (t.done ? ' done' : '') +
+        (data.currentTaskId === t.id ? ' selected' : '');
       const check = document.createElement('div');
       check.className = 'task-check';
       check.addEventListener('click', async () => {
@@ -116,11 +125,34 @@ document.addEventListener('DOMContentLoaded', () => {
       del.className = 'task-del';
       del.textContent = '✕';
       del.addEventListener('click', async () => {
-        await saveTasks(data.tasks.filter(x => x.id !== t.id));
+        const d = await window.pywebview.api.get_data();
+        if (d.currentTaskId === t.id) d.currentTaskId = null;  // 删除当前任务时清空选中
+        d.tasks = d.tasks.filter(x => x.id !== t.id);
+        await window.pywebview.api.save_data(d);
+        renderTasks();
+        updateCurrentTaskBadge();
       });
-      li.append(check, title, meta, del);
+      // 点行选中/取消为当前任务；点勾选/删除按钮时忽略（e.target 判断）
+      li.addEventListener('click', async (e) => {
+        if (e.target.closest('.task-check') || e.target.closest('.task-del')) return;
+        const d = await window.pywebview.api.get_data();
+        d.currentTaskId = (d.currentTaskId === t.id) ? null : t.id;
+        await window.pywebview.api.save_data(d);
+        renderTasks();
+        updateCurrentTaskBadge();
+      });
+      const parts = [check, title, meta];
+      if (data.currentTaskId === t.id) {
+        const mark = document.createElement('span');
+        mark.className = 'task-current';
+        mark.textContent = '▶ 当前';
+        parts.push(mark);
+      }
+      parts.push(del);
+      li.append(...parts);
       taskList.appendChild(li);
     });
+    await updateCurrentTaskBadge();
   }
 
   document.getElementById('btn-add-task').addEventListener('click', async () => {
@@ -242,17 +274,16 @@ document.addEventListener('DOMContentLoaded', () => {
     applyTheme(s.theme);
   });
 
-  // 声音播放：自定义路径优先，否则内置 chime.wav
+  // 声音播放：自定义路径优先，失败（文件被删/损坏/无法播放）静默回退内置 chime.wav
   window.playChime = async () => {
     const data = await window.pywebview.api.get_data();
     if (!data.settings.sound) return;
+    const fallback = () => { try { new Audio('chime.wav').play(); } catch { /* 静默 */ } };
     const src = data.settings.customSoundPath || 'chime.wav';
-    try {
-      // 内置 chime.wav 相对 index.html 同目录解析；自定义路径转 file:// 绝对路径
-      const url = data.settings.customSoundPath ? 'file:///' + src.replace(/\\/g, '/') : src;
-      const a = new Audio(url);
-      a.play();
-    } catch { /* 静默 */ }
+    const url = data.settings.customSoundPath ? 'file:///' + src.replace(/\\/g, '/') : src;
+    const a = new Audio(url);
+    a.onerror = fallback;
+    a.play().catch(fallback);
   };
   document.getElementById('btn-play-sound').addEventListener('click', () => playChime());
   document.getElementById('btn-choose-sound').addEventListener('click', async () => {

@@ -96,6 +96,11 @@ body {
   background: var(--card); border-radius: 14px; padding: 12px 16px; box-shadow: var(--shadow);
 }
 .task-item.done .task-title { text-decoration: line-through; opacity: .55; }
+.task-item.selected {
+  outline: 2px solid var(--primary-100);
+  background: var(--accent-200);
+}
+.task-current { font-size: 12px; color: var(--primary-200); font-weight: 600; flex-shrink: 0; }
 .task-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bg-300); cursor: pointer; flex-shrink: 0; }
 .task-item.done .task-check { background: var(--primary-100); border-color: var(--primary-100); }
 .task-title { flex: 1; font-size: 14px; }
