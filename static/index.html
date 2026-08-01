@@ -22,7 +22,34 @@
       </div>
     </header>
     <main>
-      <section id="view-timer" class="view active"><!-- Task 4 填充 --></section>
+      <section id="view-timer" class="view active">
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mode="focus">专注</button>
+          <button class="mode-tab" data-mode="short">短休</button>
+          <button class="mode-tab" data-mode="long">长休</button>
+        </div>
+        <div class="clock-wrap">
+          <svg id="ring" width="280" height="280" viewBox="0 0 280 280">
+            <circle id="ring-track" cx="140" cy="140" r="124" fill="none" stroke="var(--ring-track)" stroke-width="10"/>
+            <circle id="ring-progress" cx="140" cy="140" r="124" fill="none" stroke="var(--primary-100)" stroke-width="10"
+              stroke-linecap="round" transform="rotate(-90 140 140)"
+              stroke-dasharray="779.1" stroke-dashoffset="0"/>
+          </svg>
+          <div class="clock-center">
+            <div id="time-text" class="time-text">25:00</div>
+            <div id="round-text" class="round-text">第 0 / 4 轮</div>
+          </div>
+        </div>
+        <div class="timer-controls">
+          <button id="btn-start" class="btn btn-primary">开始</button>
+          <button id="btn-skip" class="btn">跳过</button>
+          <button id="btn-reset" class="btn">重置</button>
+        </div>
+        <div class="task-badges">
+          <span class="badge" id="badge-today">今日 0 🍅</span>
+          <span class="badge" id="badge-task">当前任务：无</span>
+        </div>
+      </section>
       <section id="view-tasks" class="view"><!-- Task 5 填充 --></section>
       <section id="view-stats" class="view"><!-- Task 6 填充 --></section>
       <section id="view-settings" class="view"><!-- Task 7 填充 --></section>

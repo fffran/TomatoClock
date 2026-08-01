@@ -29,4 +29,54 @@ document.addEventListener('DOMContentLoaded', () => {
       applyTheme(data.settings.theme || 'auto');
     } catch { applyTheme('auto'); }
   })();
+
+  // ---- 计时页：轮询 + 命令 + 圆环 + 完成回调 ----
+  const RING_C = 2 * Math.PI * 124;  // 779.1
+  const ringProgress = document.getElementById('ring-progress');
+  const timeText = document.getElementById('time-text');
+  const roundText = document.getElementById('round-text');
+  const btnStart = document.getElementById('btn-start');
+  const btnSkip = document.getElementById('btn-skip');
+  const btnReset = document.getElementById('btn-reset');
+
+  function fmt(s) {
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return `${m}:${sec}`;
+  }
+
+  async function refreshTimer() {
+    const st = await window.pywebview.api.timer_state();
+    timeText.textContent = fmt(st.remaining_s);
+    const frac = st.total_s > 0 ? st.remaining_s / st.total_s : 0;
+    ringProgress.style.strokeDashoffset = String(RING_C * (1 - frac));
+    document.querySelectorAll('.mode-tab').forEach(b =>
+      b.classList.toggle('active', b.dataset.mode === st.mode));
+    btnStart.textContent = st.running ? '暂停' : '开始';
+    roundText.textContent = `已完成 ${st.completed_focuses} 轮`;
+  }
+
+  btnStart.addEventListener('click', async () => {
+    const st = await window.pywebview.api.timer_state();
+    if (st.running) await window.pywebview.api.timer_pause();
+    else await window.pywebview.api.timer_start();
+    refreshTimer();
+  });
+  btnSkip.addEventListener('click', async () => { await window.pywebview.api.timer_skip(); refreshTimer(); });
+  btnReset.addEventListener('click', async () => { await window.pywebview.api.timer_reset(); refreshTimer(); });
+
+  // 完成回调（Task 7 由 Python 触发）
+  window.onTimerCompleted = async (evt) => {
+    if (evt.type === 'focus_completed') {
+      const data = await window.pywebview.api.get_data();
+      document.getElementById('badge-today').textContent = `今日 ${(data.stats[new Date().toISOString().slice(0,10)] || 0)} 🍅`;
+    }
+    await refreshTimer();
+    // 自动开始下一段（设置项，Task 7 接入）
+    const data = await window.pywebview.api.get_data();
+    if (data.settings.autoStartNext) await window.pywebview.api.timer_start();
+    refreshTimer();
+  };
+
+  setInterval(refreshTimer, 500);
 });
