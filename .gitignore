@@ -13,4 +13,5 @@ dist/
 *.spec.bak
 
 # 数据文件（用户数据不入库）
+data/
 *.json.bak
