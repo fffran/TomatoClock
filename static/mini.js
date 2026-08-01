@@ -19,8 +19,9 @@ async function refresh() {
   const frac = st.total_s > 0 ? st.remaining_s / st.total_s : 0;
   mProg.style.strokeDashoffset = String(RING_C * (1 - frac));
   mToggle.textContent = st.running ? '暂停' : '开始';
-  document.documentElement.setAttribute('data-theme',
-    document.documentElement.getAttribute('data-theme') || 'light');
+  const theme = st.theme || 'auto';
+  const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 }
 mToggle.addEventListener('click', async () => {
   const st = await window.pywebview.api.timer_state();

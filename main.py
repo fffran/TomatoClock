@@ -11,6 +11,9 @@ from PIL import Image
 import engine
 import storage
 
+# 跨线程（completion 线程 / bridge / tray）写 data.json 的互斥锁
+_save_lock = threading.Lock()
+
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_URL = str(BASE_DIR / "static" / "index.html")
 MINI_URL = str(BASE_DIR / "static" / "mini.html")
@@ -30,17 +33,33 @@ class Api:
     def get_data(self):
         return self._data
 
+    def _save(self):
+        """线程安全持久化：completion 线程与 bridge/tray 线程共用同一 data.json。"""
+        with _save_lock:
+            storage.save_data(self._data)
+
     def save_data(self, payload):
         self._data = payload
         self._settings = self._data.get("settings", self._settings)
-        storage.save_data(self._data)
+        self._save()
         return self._data
 
     def set_theme(self, theme):
         """持久化主题偏好（auto/light/dark）到 settings.theme。"""
         self._data.setdefault("settings", {})["theme"] = theme
-        storage.save_data(self._data)
+        self._save()
         return {"ok": True}
+
+    def read_sound(self, path):
+        """把自定义提示音读成 data: URL 返回（WebView2 会拦截 file:// 子资源）。"""
+        import base64
+        import mimetypes
+        try:
+            data = Path(path).read_bytes()
+        except (OSError, TypeError):
+            return None
+        mime = mimetypes.guess_type(path)[0] or "audio/wav"
+        return "data:{};base64,{}".format(mime, base64.b64encode(data).decode("ascii"))
 
     # ---- 计时命令 ----
     def timer_start(self):
@@ -64,6 +83,7 @@ class Api:
         s = dict(self._timer)
         s["remaining_s"] = engine.remaining_s(self._timer, int(time.time() * 1000), self._settings)
         s["total_s"] = engine.mode_duration(self._timer["mode"], self._settings)
+        s["theme"] = self._data.get("settings", {}).get("theme", "auto")
         return s
 
     # ---- 设置 ----
@@ -144,12 +164,18 @@ class Api:
             if self._timer is not t or not t["running"]:
                 return
             if now >= t["end_time_ms"]:
-                self._handle_complete()
+                try:
+                    self._handle_complete(t)
+                except Exception:
+                    pass  # 保存等异常不得阻断完成通知：忽略后照常返回
                 return
             time.sleep(0.2)
 
-    def _handle_complete(self):
-        self._timer, event = engine.advance_on_complete(self._timer, self._settings)
+    def _handle_complete(self, t):
+        # 只处理本线程捕获的计时器实例；已被跳过/重置则直接忽略
+        if self._timer is not t:
+            return
+        self._timer, event = engine.advance_on_complete(t, self._settings)
         if event["type"] == "focus_completed":
             today = dt.date.today().isoformat()
             self._data = storage.record_pomodoro(self._data, today)
@@ -159,7 +185,7 @@ class Api:
                     if task.get("id") == cid:
                         task["pomodoros"] = task.get("pomodoros", 0) + 1
                         break
-            storage.save_data(self._data)
+            self._save()
         # 通知两个窗口
         payload = "window.onTimerCompleted(" + json.dumps(event) + ")"
         for key in ("main", "mini"):

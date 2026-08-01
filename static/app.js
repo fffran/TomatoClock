@@ -46,14 +46,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function refreshTimer() {
-    const st = await window.pywebview.api.timer_state();
-    timeText.textContent = fmt(st.remaining_s);
-    const frac = st.total_s > 0 ? st.remaining_s / st.total_s : 0;
-    ringProgress.style.strokeDashoffset = String(RING_C * (1 - frac));
-    document.querySelectorAll('.mode-tab').forEach(b =>
-      b.classList.toggle('active', b.dataset.mode === st.mode));
-    btnStart.textContent = st.running ? '暂停' : '开始';
-    roundText.textContent = `已完成 ${st.completed_focuses} 轮`;
+    try {
+      const st = await window.pywebview.api.timer_state();
+      timeText.textContent = fmt(st.remaining_s);
+      const frac = st.total_s > 0 ? st.remaining_s / st.total_s : 0;
+      ringProgress.style.strokeDashoffset = String(RING_C * (1 - frac));
+      document.querySelectorAll('.mode-tab').forEach(b =>
+        b.classList.toggle('active', b.dataset.mode === st.mode));
+      btnStart.textContent = st.running ? '暂停' : '开始';
+      roundText.textContent = `已完成 ${st.completed_focuses} 轮`;
+    } catch { /* 出错时保留上次显示值，避免未处理的 Promise 拒绝 */ }
   }
 
   btnStart.addEventListener('click', async () => {
@@ -65,20 +67,12 @@ document.addEventListener('DOMContentLoaded', () => {
   btnSkip.addEventListener('click', async () => { await window.pywebview.api.timer_skip(); refreshTimer(); });
   btnReset.addEventListener('click', async () => { await window.pywebview.api.timer_reset(); refreshTimer(); });
 
-  // 完成回调（Task 7 由 Python 触发）
-  window.onTimerCompleted = async (evt) => {
-    if (evt.type === 'focus_completed') {
-      const data = await window.pywebview.api.get_data();
-      document.getElementById('badge-today').textContent = `今日 ${(data.stats[new Date().toISOString().slice(0,10)] || 0)} 🍅`;
-    }
-    await refreshTimer();
-    // 自动开始下一段（设置项，Task 7 接入）
-    const data = await window.pywebview.api.get_data();
-    if (data.settings.autoStartNext) await window.pywebview.api.timer_start();
+  // 计时页非激活时停止轮询，减少无谓的 bridge 调用
+  setInterval(() => {
+    const v = document.getElementById('view-timer');
+    if (v && !v.classList.contains('active')) return;
     refreshTimer();
-  };
-
-  setInterval(refreshTimer, 500);
+  }, 500);
 
   // ---- 任务页：CRUD + 持久化 ----
   const taskList = document.getElementById('task-list');
@@ -276,16 +270,27 @@ document.addEventListener('DOMContentLoaded', () => {
     applyTheme(s.theme);
   });
 
-  // 声音播放：自定义路径优先，失败（文件被删/损坏/无法播放）静默回退内置 chime.wav
+  // 声音播放：自定义路径经 read_sound 转成 data: URL（WebView2 会拦截 file://），
+  // 读取失败或无法播放时静默回退内置 chime.wav；回退只触发一次
   window.playChime = async () => {
     const data = await window.pywebview.api.get_data();
     if (!data.settings.sound) return;
-    const fallback = () => { try { new Audio('chime.wav').play(); } catch { /* 静默 */ } };
+    let fired = false;
+    const builtin = () => {
+      if (fired) return;
+      fired = true;
+      try { new Audio('chime.wav').play().catch(() => {}); } catch { /* 静默 */ }
+    };
     const src = data.settings.customSoundPath || 'chime.wav';
-    const url = data.settings.customSoundPath ? 'file:///' + src.replace(/\\/g, '/') : src;
-    const a = new Audio(url);
-    a.onerror = fallback;
-    a.play().catch(fallback);
+    if (data.settings.customSoundPath) {
+      const dataUrl = await window.pywebview.api.read_sound(src);
+      if (!dataUrl) { builtin(); return; }
+      const a = new Audio(dataUrl);
+      a.onerror = builtin;
+      a.play().catch(builtin);
+    } else {
+      builtin();
+    }
   };
   document.getElementById('btn-play-sound').addEventListener('click', () => playChime());
   document.getElementById('btn-choose-sound').addEventListener('click', async () => {
