@@ -5,7 +5,8 @@ import time
 from pathlib import Path
 
 import webview
-import webview.menu as wm
+import pystray
+from PIL import Image
 
 import engine
 import storage
@@ -180,7 +181,7 @@ def main():
     def on_closing():
         if api._quitting:
             return True
-        # 关闭主窗时隐藏到“托盘”（进程不退出）；pywebview 无系统托盘，用隐藏代替
+        # 关闭主窗时隐藏到系统托盘（进程不退出，托盘可恢复）
         window.hide()
         api._main_visible = False
         return False
@@ -196,20 +197,38 @@ def main():
             window.show()
             api._main_visible = True
 
-    tray_menu = [
-        wm.MenuAction("显示/隐藏", toggle_visibility),
-        wm.MenuAction("开始/暂停", lambda: (api.timer_pause() if api._timer["running"] else api.timer_start())),
-        wm.MenuAction("迷你模式", lambda: api.open_mini()),
-        wm.MenuSeparator(),
-        wm.MenuAction("退出", lambda: api.quit_app()),
-    ]
+    def make_tray():
+        def toggle_tray_visibility(_icon, _item):
+            toggle_visibility()
 
-    webview.start(
-        debug=True,
-        # winforms 把 icon 用作窗口图标且 System.Drawing.Icon 需 ICO；tray.png 是 PNG，故用 app.ico
-        icon=str(BASE_DIR / "assets" / "app.ico"),
-        menu=tray_menu,
-    )
+        def toggle_start_pause(_icon, _item):
+            if api._timer["running"]:
+                api.timer_pause()
+            else:
+                api.timer_start()
+
+        def open_mini_tray(_icon, _item):
+            api.open_mini()
+
+        def quit_tray(icon, _item):
+            api.quit_app()
+            icon.stop()
+
+        menu = pystray.Menu(
+            pystray.MenuItem("显示/隐藏", toggle_tray_visibility),
+            pystray.MenuItem("开始/暂停", toggle_start_pause),
+            pystray.MenuItem("迷你模式", open_mini_tray),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("退出", quit_tray),
+        )
+        img = Image.open(BASE_DIR / "assets" / "tray.png")
+        return pystray.Icon("番茄钟", img, "番茄钟", menu)
+
+    tray = make_tray()
+    threading.Thread(target=tray.run, daemon=True).start()
+
+    webview.start(debug=True)
+    tray.stop()
 
 
 if __name__ == "__main__":

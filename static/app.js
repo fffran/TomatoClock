@@ -298,4 +298,11 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshTimer();
   };
   loadSettingsIntoForm();
+
+  // 置顶按钮（Task 8 接线）
+  const btnPin = document.getElementById('btn-pin');
+  btnPin.addEventListener('click', async () => {
+    const pinned = await window.pywebview.api.toggle_on_top();
+    btnPin.style.opacity = pinned ? '1' : '0.5';
+  });
 });
