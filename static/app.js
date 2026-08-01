@@ -23,5 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
     await window.pywebview.api.set_theme(next);
     applyTheme(next);
   });
-  applyTheme('auto');
+  (async () => {
+    try {
+      const data = await window.pywebview.api.get_data();
+      applyTheme(data.settings.theme || 'auto');
+    } catch { applyTheme('auto'); }
+  })();
 });

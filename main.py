@@ -22,6 +22,7 @@ class Api:
 
     def save_data(self, payload):
         self._data = payload
+        self._settings = self._data.get("settings", self._settings)
         storage.save_data(self._data)
         return self._data
 
