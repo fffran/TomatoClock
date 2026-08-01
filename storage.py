@@ -56,7 +56,7 @@ def load_data(data_dir_override=None):
         merged.update(loaded)
         merged["settings"] = {**default_settings(), **loaded.get("settings", {})}
         return merged
-    except (json.JSONDecodeError, OSError, TypeError):
+    except (ValueError, OSError):
         try:
             os.replace(path, Path(str(path) + ".bak"))
         except OSError:
