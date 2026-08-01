@@ -272,7 +272,7 @@ def main():
     tray = make_tray()
     threading.Thread(target=tray.run, daemon=True).start()
 
-    webview.start(debug=True)
+    webview.start(debug=False)
     tray.stop()
 
 
