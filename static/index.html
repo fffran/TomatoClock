@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">🍅 番茄钟</div>
+      <nav class="tabs">
+        <button class="tab active" data-view="timer">计时</button>
+        <button class="tab" data-view="tasks">任务</button>
+        <button class="tab" data-view="stats">统计</button>
+        <button class="tab" data-view="settings">设置</button>
+      </nav>
+      <div class="top-actions">
+        <button id="btn-theme" title="深浅主题">◐</button>
+        <button id="btn-pin" title="置顶">📌</button>
+      </div>
+    </header>
+    <main>
+      <section id="view-timer" class="view active"><!-- Task 4 填充 --></section>
+      <section id="view-tasks" class="view"><!-- Task 5 填充 --></section>
+      <section id="view-stats" class="view"><!-- Task 6 填充 --></section>
+      <section id="view-settings" class="view"><!-- Task 7 填充 --></section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
