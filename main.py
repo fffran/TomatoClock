@@ -88,11 +88,10 @@ class Api:
                 and self._completion_thread.is_alive()):
             return
         self._monitored_timer = t
-        self._completion_thread = threading.Thread(target=self._completion_loop, daemon=True)
+        self._completion_thread = threading.Thread(target=self._completion_loop, args=(t,), daemon=True)
         self._completion_thread.start()
 
-    def _completion_loop(self):
-        t = self._timer  # 捕获本次监听的目标计时器；start/pause/advance 均返回新对象
+    def _completion_loop(self, t):
         while True:
             now = int(time.time() * 1000)
             if self._timer is not t or not t["running"]:
