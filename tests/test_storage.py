@@ -39,6 +39,13 @@ def test_load_invalid_utf8_backs_up_and_defaults(tmp_path):
     assert (tmp_path / "data.json.bak").exists()
 
 
+def test_load_non_object_json_backs_up_and_defaults(tmp_path):
+    (tmp_path / "data.json").write_text("[1, 2, 3]", encoding="utf-8")
+    loaded = storage.load_data(tmp_path)
+    assert loaded == storage.default_data()
+    assert (tmp_path / "data.json.bak").exists()
+
+
 def test_record_pomodoro_increments_and_streak(tmp_path):
     d = storage.default_data()
     d = storage.record_pomodoro(d, "2026-08-01")
