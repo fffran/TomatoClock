@@ -50,7 +50,14 @@
           <span class="badge" id="badge-task">当前任务：无</span>
         </div>
       </section>
-      <section id="view-tasks" class="view"><!-- Task 5 填充 --></section>
+      <section id="view-tasks" class="view">
+        <div class="task-input">
+          <input id="task-title" type="text" placeholder="添加一个任务…" maxlength="80">
+          <input id="task-est" type="number" min="1" max="20" value="1" title="预计番茄数">
+          <button id="btn-add-task" class="btn btn-primary">添加</button>
+        </div>
+        <ul id="task-list" class="task-list"></ul>
+      </section>
       <section id="view-stats" class="view"><!-- Task 6 填充 --></section>
       <section id="view-settings" class="view"><!-- Task 7 填充 --></section>
     </main>

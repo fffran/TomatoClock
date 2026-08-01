@@ -79,4 +79,61 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   setInterval(refreshTimer, 500);
+
+  // ---- 任务页：CRUD + 持久化 ----
+  const taskList = document.getElementById('task-list');
+  const taskTitle = document.getElementById('task-title');
+  const taskEst = document.getElementById('task-est');
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  async function saveTasks(tasks) {
+    const data = await window.pywebview.api.get_data();
+    data.tasks = tasks;
+    await window.pywebview.api.save_data(data);
+    renderTasks();
+  }
+
+  async function renderTasks() {
+    const data = await window.pywebview.api.get_data();
+    taskList.innerHTML = '';
+    data.tasks.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'task-item' + (t.done ? ' done' : '');
+      const check = document.createElement('div');
+      check.className = 'task-check';
+      check.addEventListener('click', async () => {
+        t.done = !t.done;
+        await saveTasks(data.tasks);
+      });
+      const title = document.createElement('span');
+      title.className = 'task-title';
+      title.textContent = t.title;
+      const meta = document.createElement('span');
+      meta.className = 'task-meta';
+      meta.textContent = `🍅 ${t.pomodoros}/${t.estimated || '∞'}`;
+      const del = document.createElement('button');
+      del.className = 'task-del';
+      del.textContent = '✕';
+      del.addEventListener('click', async () => {
+        await saveTasks(data.tasks.filter(x => x.id !== t.id));
+      });
+      li.append(check, title, meta, del);
+      taskList.appendChild(li);
+    });
+  }
+
+  document.getElementById('btn-add-task').addEventListener('click', async () => {
+    const title = taskTitle.value.trim();
+    if (!title) return;
+    const data = await window.pywebview.api.get_data();
+    data.tasks.unshift({
+      id: uid(), title, estimated: Number(taskEst.value) || 1,
+      done: false, pomodoros: 0, createdAt: new Date().toISOString().slice(0, 10),
+    });
+    await window.pywebview.api.save_data(data);
+    taskTitle.value = '';
+    renderTasks();
+  });
+  renderTasks();
 });
