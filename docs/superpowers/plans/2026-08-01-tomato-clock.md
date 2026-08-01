@@ -21,6 +21,7 @@
 - 界面文案使用中文。
 - 所有 Python 核心模块无 GUI 依赖，可被 pytest 直接测试；pytest 已装（9.1.1）。
 - 提交信息格式：`feat:` / `fix:` / `chore:` / `docs:` 前缀，每次任务结束提交一次。
+- `static/app.js`：Task 3 创建 `DOMContentLoaded` 回调；Task 4-7 的所有追加 JS 代码都写在该回调**内部末尾**（共享作用域），不要新增外层脚本。主题偏好统一持久化在 `data.json` 的 `settings.theme`，禁止用 localStorage。
 
 ---
 
@@ -548,18 +549,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 主题切换（auto/light/dark 三态循环）
-  let theme = localStorage.getItem('tc-theme') || 'auto';
-  function applyTheme(t) {
+  // 主题切换（auto/light/dark 三态循环），持久化到 data.json settings.theme
+  async function applyTheme(t) {
     const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    return t;
   }
-  document.getElementById('btn-theme').addEventListener('click', () => {
-    theme = { auto: 'light', light: 'dark', dark: 'auto' }[theme];
-    localStorage.setItem('tc-theme', theme);
-    applyTheme(theme);
+  document.getElementById('btn-theme').addEventListener('click', async () => {
+    const data = await window.pywebview.api.get_data();
+    const cur = data.settings.theme || 'auto';
+    const next = { auto: 'light', light: 'dark', dark: 'auto' }[cur];
+    await window.pywebview.api.set_theme(next);
+    applyTheme(next);
   });
-  applyTheme(theme);
+  applyTheme('auto');
 });
 ```
 
@@ -593,6 +596,12 @@ class Api:
         self._data = payload
         storage.save_data(self._data)
         return self._data
+
+    def set_theme(self, theme):
+        """持久化主题偏好（auto/light/dark）到 settings.theme。"""
+        self._data.setdefault("settings", {})["theme"] = theme
+        storage.save_data(self._data)
+        return {"ok": True}
 
     # ---- 计时命令 ----
     def timer_start(self):
