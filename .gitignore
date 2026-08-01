@@ -1,5 +1,6 @@
 # 可视化伴生工具 / 临时文件
 .superpowers/
+.claude/
 
 # Python
 __pycache__/
