@@ -112,3 +112,22 @@ body {
 .chart-card { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
 .chart-card h3 { font-size: 15px; margin-bottom: 10px; }
 .chart-foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-200); padding: 12px 4px 0; }
+
+/* ---- 设置页 ---- */
+.settings-group { background: var(--card); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.settings-group h3 { font-size: 14px; margin-bottom: 12px; color: var(--primary-300); }
+[data-theme="dark"] .settings-group h3 { color: var(--accent-200); }
+.settings-group label { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+.settings-group input[type=number] { width: 70px; border: 1px solid var(--bg-300); border-radius: 10px; padding: 7px; background: var(--chip-bg); color: var(--text-100); }
+.settings-group input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary-100); }
+.settings-group select { border: 1px solid var(--bg-300); border-radius: 10px; padding: 7px; background: var(--chip-bg); color: var(--text-100); }
+.sound-row { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-top: 4px; }
+.sound-name { font-size: 12px; color: var(--text-200); opacity: .8; }
+
+/* ---- 应用内弹窗 ---- */
+.toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+  background: var(--card); color: var(--text-100); border: 1px solid var(--bg-300);
+  border-left: 4px solid var(--primary-100); border-radius: 12px;
+  padding: 12px 18px; font-size: 14px; box-shadow: var(--shadow); z-index: 99;
+}

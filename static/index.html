@@ -74,7 +74,38 @@
           <span id="st-wow">较上周 —</span>
         </div>
       </section>
-      <section id="view-settings" class="view"><!-- Task 7 填充 --></section>
+      <section id="view-settings" class="view">
+        <div class="settings-group">
+          <h3>计时</h3>
+          <label>专注 <input type="number" id="set-focus" min="1" max="120"> 分钟</label>
+          <label>短休 <input type="number" id="set-short" min="1" max="60"> 分钟</label>
+          <label>长休 <input type="number" id="set-long" min="1" max="90"> 分钟</label>
+          <label>每 <input type="number" id="set-cycles" min="1" max="8"> 轮专注后长休</label>
+        </div>
+        <div class="settings-group">
+          <h3>目标与提醒</h3>
+          <label>每周目标 <input type="number" id="set-goal" min="1" max="200"> 个番茄</label>
+          <label><input type="checkbox" id="set-sound"> 到点播放提示音</label>
+          <label><input type="checkbox" id="set-auto"> 自动开始下一段</label>
+          <div class="sound-row">
+            <span>自定义提示音</span>
+            <button id="btn-choose-sound" class="btn">选择…</button>
+            <button id="btn-play-sound" class="btn">试听</button>
+            <span id="sound-name" class="sound-name">内置 chime.wav</span>
+          </div>
+        </div>
+        <div class="settings-group">
+          <h3>主题</h3>
+          <label>主题
+            <select id="set-theme">
+              <option value="auto">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
+        </div>
+        <button id="btn-save-settings" class="btn btn-primary">保存设置</button>
+      </section>
     </main>
   </div>
   <script src="app.js"></script>

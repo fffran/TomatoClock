@@ -208,4 +208,94 @@ document.addEventListener('DOMContentLoaded', () => {
       <polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
       ${dots}${labels}`;
   };
+
+  // ---- 设置页：加载/保存 + 通知 + 声音播放 ----
+  async function loadSettingsIntoForm() {
+    const data = await window.pywebview.api.get_data();
+    const s = data.settings;
+    document.getElementById('set-focus').value = s.focus;
+    document.getElementById('set-short').value = s.short;
+    document.getElementById('set-long').value = s.long;
+    document.getElementById('set-cycles').value = s.cycles;
+    document.getElementById('set-goal').value = s.weeklyGoal;
+    document.getElementById('set-sound').checked = !!s.sound;
+    document.getElementById('set-auto').checked = !!s.autoStartNext;
+    document.getElementById('set-theme').value = s.theme || 'auto';
+    document.getElementById('sound-name').textContent = s.customSoundPath || '内置 chime.wav';
+  }
+
+  document.getElementById('btn-save-settings').addEventListener('click', async () => {
+    const data = await window.pywebview.api.get_data();
+    const s = data.settings;
+    s.focus = Number(document.getElementById('set-focus').value) || 25;
+    s.short = Number(document.getElementById('set-short').value) || 5;
+    s.long = Number(document.getElementById('set-long').value) || 15;
+    s.cycles = Number(document.getElementById('set-cycles').value) || 4;
+    s.weeklyGoal = Number(document.getElementById('set-goal').value) || 35;
+    s.sound = document.getElementById('set-sound').checked;
+    s.autoStartNext = document.getElementById('set-auto').checked;
+    s.theme = document.getElementById('set-theme').value;
+    data.settings = s;
+    await window.pywebview.api.save_data(data);
+    // 通知 Python 使用新设置（重置计时引擎基于新时长的状态）
+    await window.pywebview.api.apply_settings();
+    applyTheme(s.theme);
+  });
+
+  // 声音播放：自定义路径优先，否则内置 chime.wav
+  window.playChime = async () => {
+    const data = await window.pywebview.api.get_data();
+    if (!data.settings.sound) return;
+    const src = data.settings.customSoundPath || 'chime.wav';
+    try {
+      // 内置 chime.wav 相对 index.html 同目录解析；自定义路径转 file:// 绝对路径
+      const url = data.settings.customSoundPath ? 'file:///' + src.replace(/\\/g, '/') : src;
+      const a = new Audio(url);
+      a.play();
+    } catch { /* 静默 */ }
+  };
+  document.getElementById('btn-play-sound').addEventListener('click', () => playChime());
+  document.getElementById('btn-choose-sound').addEventListener('click', async () => {
+    const p = await window.pywebview.api.choose_sound();
+    if (p) {
+      const data = await window.pywebview.api.get_data();
+      data.settings.customSoundPath = p;
+      await window.pywebview.api.save_data(data);
+      document.getElementById('sound-name').textContent = p;
+    }
+  });
+
+  // 系统通知（best-effort），失败回退应用内弹窗
+  window.systemNotify = async (title, body) => {
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body });
+        return;
+      }
+    } catch { /* fall through */ }
+    const box = document.createElement('div');
+    box.className = 'toast';
+    box.innerHTML = `<strong>${title}</strong> ${body}`;
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 4000);
+  };
+
+  window.onTimerCompleted = async (evt) => {
+    if (evt.type === 'focus_completed') {
+      await systemNotify('🍅 专注完成', `已完成 ${evt.completed_focuses} 轮，休息一下吧`);
+      await playChime();
+      const data = await window.pywebview.api.get_data();
+      const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = iso(new Date());
+      document.getElementById('badge-today').textContent = `今日 ${data.stats[today] || 0} 🍅`;
+    } else {
+      await systemNotify('🌿 休息结束', '开始下一轮专注吧');
+      await playChime();
+    }
+    await refreshTimer();
+    const data = await window.pywebview.api.get_data();
+    if (data.settings.autoStartNext) await window.pywebview.api.timer_start();
+    refreshTimer();
+  };
+  loadSettingsIntoForm();
 });
