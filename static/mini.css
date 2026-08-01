@@ -1,0 +1,19 @@
+/* static/mini.css */
+:root {
+  --primary-100:#FF7F50; --ring-track:#ede4d3; --bg-100:#F7EEDD;
+  --text-100:#000000; --text-200:#2c2c2c;
+}
+[data-theme="dark"] {
+  --ring-track:#4A3E30; --bg-100:#2A2118; --text-100:#F7EEDD; --text-200:#c4bcab;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg-100); font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+.mini { padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mini-ring { position: relative; width: 120px; height: 120px; }
+.mini-ring svg { display: block; }
+.m-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.m-time { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-100); }
+.m-mode { font-size: 11px; color: var(--text-200); opacity: .8; }
+.m-btns { display: flex; gap: 8px; }
+.m-btn { border: 1px solid var(--ring-track); background: transparent; color: var(--text-200); padding: 6px 14px; border-radius: 16px; font-size: 12px; cursor: pointer; }
+.m-btn.primary { background: var(--primary-100); border-color: var(--primary-100); color: #fff; }

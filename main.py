@@ -5,12 +5,14 @@ import time
 from pathlib import Path
 
 import webview
+import webview.menu as wm
 
 import engine
 import storage
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_URL = str(BASE_DIR / "static" / "index.html")
+MINI_URL = str(BASE_DIR / "static" / "mini.html")
 
 
 class Api:
@@ -20,6 +22,9 @@ class Api:
         self._timer = engine.new_timer("focus", self._settings)
         self._windows = {"main": None, "mini": None}
         self._settings_dirty = False  # 供 apply_settings 判断
+        self._quitting = False
+        # pywebview 6.2.1 的 Window 没有 visible 属性（winforms 后端），自行跟踪主窗可见性
+        self._main_visible = True
 
     def get_data(self):
         return self._data
@@ -77,6 +82,47 @@ class Api:
         )
         return result[0] if isinstance(result, tuple) and result else (result if isinstance(result, str) else None)
 
+    # ---- 系统集成（Task 8）：置顶 / 迷你窗 / 退出 ----
+    def toggle_on_top(self):
+        w = self._windows["main"]
+        if w is None:
+            return False
+        w.on_top = not getattr(w, "on_top", False)
+        return w.on_top
+
+    def open_mini(self):
+        if self._windows.get("mini") is not None:
+            self._windows["mini"].show()
+            return {"ok": True}
+        mini = webview.create_window(
+            "番茄钟·迷你", MINI_URL,
+            width=200, height=240, frameless=True, on_top=True, resizable=False,
+            js_api=self, background_color="#F7EEDD",
+        )
+        self._windows["mini"] = mini
+        return {"ok": True}
+
+    def show_main_window(self):
+        w = self._windows["main"]
+        if w is not None:
+            w.show()
+            self._main_visible = True
+        mini = self._windows.get("mini")
+        if mini is not None:
+            mini.destroy()
+            self._windows["mini"] = None
+        return {"ok": True}
+
+    def quit_app(self):
+        self._quitting = True
+        for w in self._windows.values():
+            if w is not None:
+                try:
+                    w.destroy()
+                except Exception:
+                    pass
+        return {"ok": True}
+
     # ---- 完成监听 ----
     def _spawn_completion_loop(self):
         if not self._timer["running"]:
@@ -123,13 +169,47 @@ class Api:
 
 def main():
     api = Api()
+
     window = webview.create_window(
         "番茄钟", INDEX_URL,
         width=760, height=640, min_size=(520, 420),
         js_api=api, background_color="#F7EEDD",
     )
     api._windows["main"] = window
-    webview.start(debug=True)
+
+    def on_closing():
+        if api._quitting:
+            return True
+        # 关闭主窗时隐藏到“托盘”（进程不退出）；pywebview 无系统托盘，用隐藏代替
+        window.hide()
+        api._main_visible = False
+        return False
+
+    window.events.closing += on_closing
+
+    def toggle_visibility():
+        # 自建可见性标志替代不存在的 window.visible
+        if api._main_visible:
+            window.hide()
+            api._main_visible = False
+        else:
+            window.show()
+            api._main_visible = True
+
+    tray_menu = [
+        wm.MenuAction("显示/隐藏", toggle_visibility),
+        wm.MenuAction("开始/暂停", lambda: (api.timer_pause() if api._timer["running"] else api.timer_start())),
+        wm.MenuAction("迷你模式", lambda: api.open_mini()),
+        wm.MenuSeparator(),
+        wm.MenuAction("退出", lambda: api.quit_app()),
+    ]
+
+    webview.start(
+        debug=True,
+        # winforms 把 icon 用作窗口图标且 System.Drawing.Icon 需 ICO；tray.png 是 PNG，故用 app.ico
+        icon=str(BASE_DIR / "assets" / "app.ico"),
+        menu=tray_menu,
+    )
 
 
 if __name__ == "__main__":
