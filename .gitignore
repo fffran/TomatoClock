@@ -1,0 +1,16 @@
+# 可视化伴生工具 / 临时文件
+.superpowers/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller 构建产物
+build/
+dist/
+*.spec.bak
+
+# 数据文件（用户数据不入库）
+*.json.bak
