@@ -58,7 +58,22 @@
         </div>
         <ul id="task-list" class="task-list"></ul>
       </section>
-      <section id="view-stats" class="view"><!-- Task 6 填充 --></section>
+      <section id="view-stats" class="view">
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-value" id="st-today">0</div><div class="stat-key">今日番茄</div></div>
+          <div class="stat-card"><div class="stat-value" id="st-week">0</div><div class="stat-key">本周累计</div></div>
+          <div class="stat-card"><div class="stat-value" id="st-total">0</div><div class="stat-key">累计番茄</div></div>
+          <div class="stat-card"><div class="stat-value" id="st-streak">0</div><div class="stat-key">连续专注(天)</div></div>
+        </div>
+        <div class="chart-card">
+          <h3>近 7 天专注趋势</h3>
+          <svg id="line-chart" viewBox="0 0 600 220" width="100%" style="display:block;"></svg>
+        </div>
+        <div class="chart-foot">
+          <span id="st-goal">本周完成度 0%</span>
+          <span id="st-wow">较上周 —</span>
+        </div>
+      </section>
       <section id="view-settings" class="view"><!-- Task 7 填充 --></section>
     </main>
   </div>

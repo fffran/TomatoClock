@@ -136,4 +136,76 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTasks();
   });
   renderTasks();
+
+  // ---- 统计页：数据聚合 + SVG 折线图（视图切换时调用）----
+  window.renderStats = async () => {
+    const data = await window.pywebview.api.get_data();
+    const stats = data.stats || {};
+    const now = new Date();
+    const iso = d => d.toISOString().slice(0, 10);
+    const today = iso(now);
+
+    // 本周一（周一起算）
+    const monday = new Date(now); monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const mondayIso = iso(monday);
+    let weekCount = 0;
+    for (const [k, v] of Object.entries(stats)) { if (k >= mondayIso && k <= today) weekCount += v; }
+
+    document.getElementById('st-today').textContent = stats[today] || 0;
+    document.getElementById('st-week').textContent = weekCount;
+    document.getElementById('st-total').textContent = data.totalPomodoros || 0;
+    document.getElementById('st-streak').textContent = data.streak || 0;
+
+    // 近 7 天
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now); d.setDate(now.getDate() - i); days.push(iso(d));
+    }
+    const values = days.map(k => stats[k] || 0);
+
+    // 完成度与较上周
+    const goal = data.settings.weeklyGoal || 1;
+    document.getElementById('st-goal').textContent =
+      `本周完成度 ${Math.min(100, Math.round(100 * weekCount / goal))}%（目标 ${goal}）`;
+    const lastMonday = new Date(monday); lastMonday.setDate(monday.getDate() - 7);
+    const lastMondayIso = iso(lastMonday);
+    let lastWeek = 0;
+    for (const [k, v] of Object.entries(stats)) { if (k >= lastMondayIso && k < mondayIso) lastWeek += v; }
+    const delta = lastWeek > 0 ? Math.round(100 * (weekCount - lastWeek) / lastWeek) : 0;
+    document.getElementById('st-wow').textContent =
+      lastWeek > 0 ? `较上周 ${delta >= 0 ? '↑' : '↓'} ${Math.abs(delta)}%` : '较上周 —';
+
+    // 折线图（SVG，面积渐变 + 数据点 + 值标签）
+    const svg = document.getElementById('line-chart');
+    const W = 600, H = 220, PAD = 30;
+    const maxV = Math.max(1, ...values);
+    const pts = values.map((v, i) => {
+      const x = PAD + i * ((W - 2 * PAD) / (values.length - 1));
+      const y = H - PAD - (v / maxV) * (H - 2 * PAD);
+      return [x, y];
+    });
+    const line = pts.map(p => p.join(',')).join(' ');
+    const area = `M${pts[0][0]},${H - PAD} L` + pts.map(p => p.join(',')).join(' L') + ` L${pts[pts.length - 1][0]},${H - PAD} Z`;
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--primary-100').trim();
+    const grid = [0.25, 0.5, 0.75, 1].map(f => {
+      const y = H - PAD - f * (H - 2 * PAD);
+      return `<line x1="${PAD}" y1="${y}" x2="${W - PAD}" y2="${y}" stroke="var(--bg-300)" stroke-width="1" opacity=".5"/>`;
+    }).join('');
+    const dots = pts.map(([x, y], i) =>
+      `<circle cx="${x}" cy="${y}" r="5" fill="var(--card)" stroke="${color}" stroke-width="2.5"/>
+       <text x="${x}" y="${y - 10}" text-anchor="middle" font-size="12" fill="var(--text-200)">${values[i]}</text>`).join('');
+    const labels = days.map((d, i) => {
+      const x = pts[i][0];
+      return `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-200)" opacity=".7">${d.slice(5)}</text>`;
+    }).join('');
+    svg.innerHTML = `
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity=".30"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity=".02"/>
+      </linearGradient></defs>
+      ${grid}
+      <path d="${area}" fill="url(#lg)"/>
+      <polyline points="${line}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${dots}${labels}`;
+  };
 });
