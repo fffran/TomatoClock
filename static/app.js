@@ -96,6 +96,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 当前任务徽章：跟随 data.currentTaskId（计时页顶部）
   async function updateCurrentTaskBadge() {
+    const el = document.getElementById('badge-task');
+    if (!el) return;
     const data = await window.pywebview.api.get_data();
     const task = (data.tasks || []).find(t => t.id === data.currentTaskId);
     document.getElementById('badge-task').textContent =
