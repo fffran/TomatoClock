@@ -215,7 +215,7 @@ def main():
             icon.stop()
 
         menu = pystray.Menu(
-            pystray.MenuItem("显示/隐藏", toggle_tray_visibility),
+            pystray.MenuItem("显示/隐藏", toggle_tray_visibility, default=True),
             pystray.MenuItem("开始/暂停", toggle_start_pause),
             pystray.MenuItem("迷你模式", open_mini_tray),
             pystray.Menu.SEPARATOR,
